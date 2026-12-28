@@ -1,0 +1,4 @@
+dist/
+data/public/now/river.csv
+tools/noaa/raw/
+.DS_Store

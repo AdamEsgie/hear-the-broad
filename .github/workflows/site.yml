@@ -1,0 +1,68 @@
+# Gets the latest readings, builds the site and publishes it on GitHub Pages: twice an hour, and after every push to main.
+# When the readings in git are two days old it also commits data/, so that a copy of this repo is never far behind.
+name: site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # the newest, not the one this run waited behind
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Get the readings
+        id: data
+        continue-on-error: true # the last step reports it
+        run: node tools/update.mjs
+        env:
+          USGS_KEY: ${{ secrets.USGS_KEY }}
+      # without new readings a scheduled run leaves the site as it is
+      - name: Build
+        if: steps.data.outputs.fresh == 'true' || github.event_name != 'schedule'
+        id: build
+        run: node build.mjs && rm dist/saved.html && echo done=true >> "$GITHUB_OUTPUT"
+        env:
+          HTB_SOURCE: https://github.com/${{ github.repository }}
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.build.outputs.done == 'true'
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v5
+        if: steps.build.outputs.done == 'true'
+        id: pages
+      - name: Get NOAA's record
+        if: steps.data.outputs.keep == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node tools/update.mjs --weather
+      - name: Keep the readings
+        if: steps.data.outputs.keep == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "data: readings to $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git pull --rebase -X theirs origin main
+          git push
+      - name: Report
+        if: steps.data.outcome == 'failure'
+        run: echo 'Something needs a look, see Get the readings' && exit 1
