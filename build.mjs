@@ -2,6 +2,7 @@
 //   dist/index.html          the page (a complete document; everything inline except Strudel, which adapter.js fetches from jsDelivr)
 //   dist/saved.html          the same page for a host that lets no page ask USGS: it plays the saved readings, under the saved sky, and never asks
 //   dist/how.html            How the music is made, the page that explains it (how/build.mjs)
+//   dist/icon.png, dist/icon-180.png   the icon in a tab and on a phone's home screen (icon.mjs)
 //   dist/data/...            the river's archive and the weather's (data/public/), which the page fetches by relative path
 // and with --test, the same pages where something is missing (a build without it takes them away again):
 //   dist/_csp.html           under a content security policy that lets it ask nobody
@@ -14,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { icon, LINKS } from './icon.mjs';
 const here = import.meta.dirname, args = process.argv.slice(2).filter((a) => a !== '--test'), test = process.argv.includes('--test');
 const src = path.resolve(args[0] || path.join(here, 'src')), dist = path.resolve(args[1] || path.join(here, 'dist'));
 const read = (f) => fs.readFileSync(path.join(src, f), 'utf8'), json = (f) => JSON.parse(fs.readFileSync(path.join(here, 'data', f), 'utf8'));
@@ -29,14 +31,14 @@ const fill = (template) => template.replace(/\/\*@@(\w+)@@\*\//g, (_, k) => { //
 });
 const page = fill(read('page.tpl.html')), at = page.indexOf('</style>') + '</style>'.length, head = page.slice(0, at), body = page.slice(at); // the template opens with the head
 const how = process.env.HTB_HOW ? `<script>window.HTB_HOW = ${JSON.stringify(process.env.HTB_HOW)}</script>\n` : '';
-const doc = (meta = '', pre = '') => `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${meta}${head}\n</head>\n<body>\n${how}${pre}${body}\n</body>\n</html>\n`;
+const doc = (meta = '', pre = '') => `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${meta}${LINKS}${head}\n</head>\n<body>\n${how}${pre}${body}\n</body>\n</html>\n`;
 const csp = "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src blob: 'self'";
 const policy = (p) => `<meta http-equiv="Content-Security-Policy" content="${p}">\n`;
 const rm = "<script>(()=>{const mm=matchMedia.bind(window);window.matchMedia=(q)=>/prefers-reduced-motion:\\s*reduce/.test(q)?{matches:true,media:q,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:mm(q)})()</script>\n";
 fs.mkdirSync(dist, { recursive: true });
 const out = (f, s) => fs.writeFileSync(path.join(dist, f), s);
 for (const f of ['_csp', '_strict', '_rm', '_core']) fs.rmSync(path.join(dist, f + '.html'), { force: true }); // never published by accident
-out('index.html', doc()); out('saved.html', doc('', '<script>window.HTB_SAVED = true</script>\n'));
+out('icon.png', icon(96, true)); out('icon-180.png', icon(180)); out('index.html', doc()); out('saved.html', doc('', '<script>window.HTB_SAVED = true</script>\n'));
 if (test) {
   out('_csp.html', doc(policy(csp))); out('_strict.html', doc(policy(csp.replace('https://cdn.jsdelivr.net', 'https://cdn.jsdelivr.net/npm/@strudel/')))); out('_rm.html', doc('', rm));
   const core = path.join(here, 'tools', 'core.html'); if (fs.existsSync(core)) out('_core.html', fill(fs.readFileSync(core, 'utf8')));

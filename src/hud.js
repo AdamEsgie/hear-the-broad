@@ -117,6 +117,33 @@ const HUD = (() => {
     const down = hit(id, L.r - 20, L.t - 4 + under, 24, 24, label, act) ? 1 : 0, x = L.r - 15, y = L.t + under + down; panel(x, y, 15, 15); paint(x, y); if (UI.focused(id)) ring(x, y, 15, 15);
   };
   const PET = { cat: ['w.......w', 'ww.....ww', 'wwwwwwwww', 'wwwwwwwww', 'ww.www.ww', 'wwwwwwwww', '.www.www.', '..wwwww..'], dog: ['..aww....', '.aawwww..', 'aaaww.ww.', 'aaawwwwwa', 'aa.wwwwww', 'aa.wwww..', '...www...', '...www...'] };
+  // The rare visitors, each in its place under the two keys in the corner: an outline until it has been found, then its picture
+  const MET = {
+    siren: ['...ooooo...', '..ohhHHho..', '.ohHffffHo.', '.ohfffffHo.', '.ohfefefHo.', '.ohfffffHo.', '.ohHfmfHho.', '.ohHHfHHho.', 'ohHdddddHho', 'ohdddDddDho', 'ohdDddDddho'],
+    lights: ['...........', '.....oo....', '....oWWo...', '....oWWo...', '.oo..oo....', 'oWWo....oo.', 'oWWo...oWWo', '.oo....oWWo', '........oo.', '...kkkk....', 'kkkkkkkkkkk'],
+    boojum: ['..g.ggg.g..', '.ggGGGGGgg.', '.gGGGGGGGg.', 'ggGfffffGgg', 'gGGfefefGGg', 'gGGfffffGGg', 'ggGgfmfgGgg', '.gGGgggGGg.', 'gGGGGgGGGGg', 'GGgGGGGGgGG', 'GgGGgGgGGgG'],
+    hellbender: ['...bbbb....', '..bebbeb...', '..bbbbbb...', 'b..bllb..b.', '.bbbllbbb..', '...bldb....', '...blbb....', '.bbbdlbbb..', 'b..bllb..b.', '....bllb.bb', '.....bbbbb.'],
+  };
+  const TINT = { siren: { o: C(0.27, 0.04, 115), h: C(0.42, 0.06, 105), H: C(0.56, 0.07, 120), f: C(0.87, 0.045, 62), e: OUT, m: C(0.55, 0.13, 25), d: C(0.88, 0.03, 215), D: C(0.7, 0.05, 235) }, lights: { o: C(0.72, 0.14, 65), W: C(0.96, 0.08, 95), k: C(0.4, 0.05, 265) },
+    boojum: { g: C(0.44, 0.03, 60), G: C(0.62, 0.035, 65), f: C(0.8, 0.07, 60), e: OUT, m: C(0.45, 0.08, 30) }, hellbender: { b: C(0.52, 0.09, 58), l: C(0.74, 0.1, 75), d: C(0.36, 0.06, 50), e: OUT } };
+  const LINE = { // (rough on purpose: enough to see that there are four different ones)
+    siren: ['...xxxxx...', '..x.....x..', '.x..xxx..x.', '.x.x...x.x.', '.x.x...x.x.', '.x.x...x.x.', '.x..xxx..x.', '.x.......x.', 'x..xx.xx..x', 'x.x.....x.x', 'x.x.....x.x'],
+    lights: ['...........', '....xx.....', '...x..x....', '...x..x....', '....xx.....', '.xx....xx..', 'x..x..x..x.', 'x..x..x..x.', '.xx....xx..', '...........', '...........'],
+    boojum: ['....xxx....', '...x...x...', '...x...x...', '.xx.....xx.', 'x.........x', 'x.x.....x.x', 'x.x.....x.x', 'xxx.....xxx', '..x..x..x..', '..x.x.x.x..', '..xxx.xxx..'],
+    hellbender: ['...xxxx....', '..x....x...', '..x....x...', 'x..x..x..x.', '.xxx..xxx..', '...x..x....', '...x..x....', '.xxx..xxx..', 'x..x...x.x.', '....x...xx.', '.....xxxx..'],
+  };
+  const WHO = Object.keys(MET), SLOT = 15, STEP = 22; // (a thumb's 44 px)
+  const metAt = (L) => (L.t + 48 + WHO.length * STEP < L.my ? { x: L.r - SLOT, y: L.t + 48, dx: 0, dy: STEP } : { x: L.r - 16 - WHO.length * STEP, y: L.t, dx: STEP, dy: 0 }); // in a low window beside the keys
+  const metBox = (L) => { const p = metAt(L), n = WHO.length - 1; return [p.x, p.y, SLOT + n * p.dx, SLOT + n * p.dy] };
+  function places(L, st, act) {
+    const p = metAt(L);
+    WHO.forEach((who, i) => {
+      const met = st.met[who], x = p.x + i * p.dx, y1 = p.y + i * p.dy, since = st.fresh && st.fresh.who === who ? st.t - st.fresh.t : 9, lit = since < 4 && (act.calm || since % 0.5 < 0.3);
+      const down = hit('met-' + who, x - (p.dx ? 4 : 5), y1 - (p.dx ? 4 : 3), p.dx || 24, p.dy || 24, act.metLabel(who, i), () => act.met(who)) ? 1 : 0, y = y1 + down; panel(x, y, SLOT, SLOT);
+      if (met) { PX.rect(x + 2, y + 2, SLOT - 4, SLOT - 4, BLUE[lit ? 1 : 0]); PX.sprite(MET[who], x + 2, y + 2, TINT[who]) } else PX.sprite(LINE[who], x + 2, y + 2, { x: K.faint });
+      if (lit || UI.focused('met-' + who)) ring(x, y1, SLOT, SLOT);
+    });
+  }
   const lamp = (x, y, id, st) => PX.rect(x, y, 4, 4, PX.mix(PX.mix(K.slot, PART[id], 0.35), PART[id], clamp(st.voice.all[id] * 1.4, 0, 1)));
   const dots = (st) => '. . .'.slice(0, 1 + 2 * (Math.floor(st.t * 3) % 3));
 
@@ -154,14 +181,14 @@ const HUD = (() => {
   // The names on the ridges: each where most of its ridge's face shows, none on top of another, none where its ridge is hidden behind the
   // next. The ridges rise and fall with the river, so a name that has lost its place looks for a new one. sign, card: the rectangles
   // of the date and of the words below, if there are any
-  function names(L, st, sign, card) {
+  function names(L, st, sign, card, met) {
     const T = (st.tags = st.tags || []), C = VS.crest, end = PX.W - 1, town = VS.townSign, over = (o, x, w, y) => x < o.x + o.w + 3 && o.x < x + w + 3 && Math.abs(o.y - y) < 13;
     const under = (r, x, w, y) => r && x < r[0] + r[2] + 2 && x + w > r[0] - 2 && y < r[1] + r[3] + 5 && y + 10 > r[1];
     const topOf = (i, x, w) => Math.min(C[i][x + 6], C[i][Math.min(end, x + w - 4)], VS.yR - 16) + 7;
     const worthOf = (i, x, w) => { // how good a place is; -99: none at all
       const y = topOf(i, x, w), face = i < 3 ? Math.min(C[i + 1][x], C[i + 1][Math.min(end, x + (w >> 1))], C[i + 1][Math.min(end, x + w)]) + 7 - y : VS.yR + 7 - y;
       const boat = VS.yR + L.canoeY - L.floor - 23; // (the paddler's hat)
-      if (face < 5 || under(card, x, w, y) || (y + 10 > boat && over({ x: L.canoeX - 22, w: 44, y }, x, w, y)) || T.some((o, k) => o && k !== i && o.v > -99 && over(o, x, w, y))) return -99;
+      if (face < 5 || under(card, x, w, y) || under(met, x, w, y) || (y + 10 > boat && over({ x: L.canoeX - 22, w: 44, y }, x, w, y)) || T.some((o, k) => o && k !== i && o.v > -99 && over(o, x, w, y))) return -99;
       const off = Math.abs(x + w / 2 - L.canoeX); return Math.min(26, face) - off / 10 - (i < 3 && off < 34 + w / 2 ? 8 : 0) - (x > L.W * 0.6 ? 6 : 0) - (i < 2 && y + 9 > VS.townTop(x, x + w) ? 9 : 0); // near the part that sounds, but there one ridge hides another. Right of it is the mist. Not on the town
     };
     for (const i of [2, 3, 1, 0]) {
@@ -193,7 +220,7 @@ const HUD = (() => {
     letters(SMALLWORDS, L.l, L.t, 1); letters(BIGWORD, L.l, L.t + 11, 2);
     corner(L, 'about', 'About', act.about, (x, y) => PX.text('?', x + 6, y + 11, INK));
     const other = st.pet === 'cat' ? 'dog' : 'cat'; corner(L, 'pet', `Put the ${other} in the canoe`, act.pet, (x, y) => PX.sprite(PET[other], x + 3, y + 3, { w: INK, a: BLUE[3] }), 24); // it shows who would come aboard
-    playKey(L, st, act); let x = L.l + W + 2;
+    places(L, st, act); playKey(L, st, act); let x = L.l + W + 2;
     timeKey('past', [x, L.by, W, L.h], 'Past: open the river of years', () => act.openMap('past'), REW, 'past'); x += W + 2;
     if (past) { timeKey('now', [x, L.by, W, L.h], backTo(), act.now, FWD, nowWord(), true); x += W + 2 }
     const w = L.row ? clamp(L.r - x - 6 * 27 - 4, 54, past ? 112 : 114 + W) : L.r - x;
@@ -208,7 +235,7 @@ const HUD = (() => {
     const x0 = L.row ? x + w + 4 : L.l, all = L.r - x0, cw = Math.min(58, Math.floor(all / 6)), first = L.r - cw * 6; panel(first, L.my, cw * 6, L.h);
     METERS.forEach((M, i) => { const mx = first + i * cw; if (i) PX.rect(mx, L.my + 3, 1, L.h - 6, K.edge2); meter(M, mx, L, cw, st, r, act) });
     const up = st.moving && sign(L, L.canoeX, VS.yR - (L.wide ? 5 : 1), date, RV.clock(pos.ms)), words = st.boxAt; st.boxAt = null; // (where the words were a frame ago)
-    if (st.named) names(L, st, up, words); else st.tags = null;
+    if (st.named) names(L, st, up, words, metBox(L)); else st.tags = null;
     if (st.sel) card(L, st, r); else if (st.msg) box(L, st, st.msg.text);
   };
 

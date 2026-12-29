@@ -118,14 +118,24 @@
   CRITTERS.who = RV.who;
   const { BEFORE } = RV; // two hours: the river begins this long before a visit, 3.4 s of music until the dog looks up (one hour would leave 0.9)
   const NAME = { siren: 'The Siren', lights: 'Brown Mountain Lights', boojum: 'The Boojum', hellbender: 'Hellbender' };
+  const MEET = { siren: 'the Siren', lights: 'the Brown Mountain Lights', boojum: 'the Boojum', hellbender: 'a hellbender' };
   const TOLD = { siren: 'A woman sits on the rocks and sings.', lights: 'Warm lights float above a far ridge.', boojum: 'A tall, hairy man walks along the nearest ridge.', hellbender: 'A giant salamander swims under the canoe.' }; // to a screen reader only
   const visit = (clue) => { st.glide = null; glideTo(clue.ms - BEFORE, HOP, smoothly, clue) };
   // Which nights of the map have been seen, each for itself: kept in this browser. A store that cannot be used, or has something else in it, changes nothing
   const SEEN = 'htb-seen', nameOf = (kind, ms) => `${kind} ${ms}`, nights = new Set(Object.entries(MP.dates || {}).flatMap(([kind, l]) => l.map(([ms]) => nameOf(kind, ms))));
   const kept = () => { try { const l = JSON.parse(localStorage.getItem(SEEN)); return Array.isArray(l) ? l.filter((x) => nights.has(x)) : [] } catch { return [] } };
   const seen = new Set(kept()); MP.found = (clue) => seen.has(nameOf(clue.kind, clue.ms));
+  // Who has been met, on any night: each fills its place on the right. The hour it came is kept in this browser, so that a tap leads back to it
+  const MET = 'htb-met', keptMet = () => { try { const o = JSON.parse(localStorage.getItem(MET)); return Object.fromEntries(Object.keys(NAME).filter((k) => o && Number.isFinite(o[k])).map((k) => [k, o[k]])) } catch { return {} } };
+  st.met = keptMet(); for (const x of seen) { const [kind, ms] = x.split(' '); if (NAME[kind]) st.met[kind] ??= +ms } // (nights seen before there were places)
+  const metLabel = (who, i) => (st.met[who] ? `${NAME[who]}, found. Go back to ${RV.date(st.met[who])}` : `Sighting ${i + 1} of 4, not found yet`);
+  function met(who) {
+    const ms = st.met[who]; if (!ms) return say('Not found yet. Look around in the past.', 4); if (st.shift) return;
+    shift(() => { endDemo(); st.moving = false; st.glide = st.drag = st.prev = null; ask('playFrom', ms - BEFORE); say(`${NAME[who]}, ${RV.date(ms)}`, 4) });
+  }
   CRITTERS.onSeen = (v) => {
-    UI.say(TOLD[v.kind]); const night = ((MP.dates || {})[v.kind] || []).find(([ms, hours]) => ms < v.to && v.from < ms + hours * H); if (!night) return; // (most nights have no clue)
+    UI.say(TOLD[v.kind]); if (!st.met[v.kind]) { st.fresh = { who: v.kind, t: st.t }; st.msg = { text: `You found ${MEET[v.kind]}!`, until: st.t + 5 }; st.met = { ...keptMet(), ...st.met, [v.kind]: v.from }; try { localStorage.setItem(MET, JSON.stringify(st.met)) } catch {} wake() }
+    const night = ((MP.dates || {})[v.kind] || []).find(([ms, hours]) => ms < v.to && v.from < ms + hours * H); if (!night) return; // (most nights have no clue)
     seen.add(nameOf(v.kind, night[0])); try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...kept(), ...seen])])) } catch {} // (another tab may have seen others)
   };
   // To try one: with #siren, #lights and so on after the page's address (or ?egg=siren) the first tap starts a little before one of its nights, not now
@@ -144,7 +154,7 @@
   const hush = () => { if (!/paused|idle/.test(P.state.status)) toggle() }; // on the way to a page with sound of its own
   const PET = 'htb-pet'; try { st.pet = localStorage.getItem(PET) === 'cat' ? 'cat' : 'dog' } catch {} // who sits in the bow: kept in this browser
   const pet = () => { st.pet = st.pet === 'cat' ? 'dog' : 'cat'; try { localStorage.setItem(PET, st.pet) } catch {} UI.say(`The ${st.pet} is in the canoe.`); wake() };
-  const act = { start, toggle, now, hush, openMap, closeMap, enter, hop, pick, demo, landmark, isNow, about, pet, get calm() { return calm() } };
+  const act = { start, toggle, now, hush, openMap, closeMap, enter, hop, pick, demo, landmark, isNow, about, pet, met, metLabel, get calm() { return calm() } };
 
   // the screen breaks into big pixels and comes back somewhere else
   function shift(mid) { if (calm()) mid(); else st.shift = { t: 0, mid }; wake() }

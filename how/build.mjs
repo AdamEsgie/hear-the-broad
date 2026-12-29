@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { bake } from './tools/bake.mjs';
 import { png } from './tools/png.mjs';
 import { MAIN, source } from './tools/source.mjs';
+import { LINKS } from '../icon.mjs';
 const here = import.meta.dirname, arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1] };
 const HOME = arg('home', process.env.HTB_HOME || 'index.html'), SOURCE = arg('source', process.env.HTB_SOURCE || ''), dist = path.resolve(arg('out', path.join(here, '..', 'dist')));
 const read = source(path.resolve(arg('main', MAIN))), data = (f) => fs.readFileSync(path.join(here, 'data', f)), stop = (m) => { console.error('build stopped: ' + m); process.exit(1) };
@@ -116,7 +117,7 @@ const page = read('page.html').replace(/<!--@@(\w+)@@-->|\/\*@@(\w+)@@\*\/|@@(\w
   const k = a || b || c, x = { title: () => plain(COPY.title), description: () => plain(COPY.description), home: () => esc(HOME), homeWords: () => plain(COPY.home), top: () => sky.top, css: () => css, body: () => body,
     data: () => `const HOW_WEEK = ${json(week)};\nconst HOW_DATA = ${json(D)};\nconst HOW_SKY = ${json(sky.hours)};\nconst HOW_WORDS = ${json(W)};`,
     music: () => unbranded(js(['engine.js', 'adapter.js', 'examples.js'])), page: () => js(['pixel.js', 'sound.js', 'figures.js', 'page.js']) }[k]; if (!x) stop('page.html asks for ' + k); return x();
-});
+}).replace('<title>', () => LINKS + '<title>');
 const policy = (p) => page.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${p}">`);
 const csp = "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src blob: 'self'";
 fs.mkdirSync(dist, { recursive: true }); const out = (f, s) => fs.writeFileSync(path.join(dist, f), s);
