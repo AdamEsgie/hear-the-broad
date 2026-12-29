@@ -6,7 +6,7 @@ The love of video games, cats and cryptids fueled the rest. I hope you enjoy it!
 
 ## The tune
 
-I chose the key of D because I've always liked how that chord sounds on guitar. Otherwise most other aspects of the music are influenced based on the data coming off the 4 gauges (Asheville, Fletcher, Rosman and Marshall). The example below shows how the flow of the river maps to a scale which influences all aspects of the music created.
+I chose the key of D because I've always liked how that chord sounds on guitar. Otherwise most other aspects of the music are influenced based on the data coming off the 4 gauges (Asheville, Fletcher, Rosman and Marshall). The example below shows how the flow of the river turns into notes, which influence the rest of the music.
 
 [tune]
 Buttons: The river | The tune | Add chords | Whole band
