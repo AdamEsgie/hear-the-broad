@@ -1,8 +1,8 @@
 # How the music is made
 
-I love Asheville and its waterways. I first came across USGS data when looking to see what the E. coli levels were before paddling down the French Broad (shout out [frenchbroadwaterquality.com](https://frenchbroadwaterquality.com)). I was looking for an excuse to try out [Strudel](https://strudel.cc/) and wondered if, with that tool, all the publicly available data could be tied together to give the river a programmatically generated "voice". Tack on some NOAA data and hearthebroad.com was born.
+I love Asheville and its waterways. I first came across USGS data when looking to see what the E. coli levels were before paddling down the French Broad (shout out [frenchbroadwaterquality.com](https://frenchbroadwaterquality.com)). I was looking for an excuse to try out [Strudel](https://strudel.cc/) and wondered if, with that tool, all the publicly available data could be tied together to give the river a programmatically generated "voice".
 
-The love of video games, cats and cryptids fueled the rest. I hope you enjoy it!
+Tack on some NOAA data and a love of video games, cats and cryptids, and hearthebroad.com was born. I hope you enjoy it!
 
 ## The tune
 
