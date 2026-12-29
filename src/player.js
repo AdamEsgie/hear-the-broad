@@ -20,6 +20,7 @@
  *   prepare()               at page load: gets everything ready in short steps, silent
  *   start(), playNow(), playFrom(ms), pause(), resume()       call the first of them inside a tap
  *   scrubStart(), scrubTo(ms), scrubEnd()                     letting go plays on from that hour, whatever played before
+ *   scrubCancel()           instead of scrubEnd, when the phone took the finger away: all as before scrubStart, paused if it was paused
  *   position(audioTime?)    -> { ms, mode: 'now' | 'past', hourMs, bar, frac, cycle, piece, score, week, section }   what is heard
  *                           Smooth enough for every frame. ms does not run backwards or past the latest reading; in now it
  *                           stays there, while hourMs is the hour being quoted. bar is an index into score's arrays; cycle
@@ -254,12 +255,13 @@
   };
 
   // ---- a finger on time ------------------------------------------------------------------------------------------------------------
-  let voice = null, last = null, restT = 0;
+  let voice = null, last = null, restT = 0, from = null; // from: how it was before the hand came, for scrubCancel
   function letGo() { // the voice carries over until the river is back
     clearTimeout(restT); const v = voice; voice = null; if (v) setTimeout(() => v.end(), 60);
   }
   P.scrubStart = () => {
-    turn++; const { ms } = here(); E().unpark(); hush(0.08); held = { ms, c: null }; last = { ms: ms ?? R.asOf, t: performance.now() };
+    const rest = state.demo ? back.rest : /paused|idle/.test(state.status), spot = here(), { ms } = spot; if (state.status !== 'scrubbing') from = { spot, rest };
+    turn++; E().unpark(); hush(0.08); held = { ms, c: null }; last = { ms: ms ?? R.asOf, t: performance.now() };
     set({ status: 'scrubbing', loading: false, interrupted: false, preview: false });
   };
   P.scrubTo = (ms) => {
@@ -273,6 +275,11 @@
       if (R.overview && ms <= R.nowMs) { const p = R.plan(R.nearestPlayable(ms)); R.window(p.startMs, p.hours).catch(() => {}) }
     }, 120);
     set({ mode: held.ms == null ? 'now' : 'past' });
+  };
+  P.scrubCancel = () => { // the hand was taken away and never let go: as it was before, to the sixteenth, and what was paused stays paused
+    if (state.status !== 'scrubbing') return;
+    turn++; letGo(); held = from.spot; if (!from.rest) return again();
+    set({ status: 'paused', mode: held.ms == null ? 'now' : 'past' }); E().park();
   };
   P.scrubEnd = () => { if (state.status === 'scrubbing') return held.ms == null ? P.playNow() : P.playFrom(held.ms) };
   // The reel: one soft low voice, as high as the river and as loud as the hand is fast. It moves on the D pentatonic, which

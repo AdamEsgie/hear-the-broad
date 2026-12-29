@@ -78,12 +78,16 @@
   // ---- the audio context's life: awake while someone listens, asleep otherwise, back after a call or a lock ---------------
   let ctx = null, wanted = false, parkT = 0, watchT = 0, silent = null, away = 0, tap = null; // away: when the context was last taken from us
   const tapped = new Promise((r) => { tap = r });
+  let was = '', napped = -1e9; // the state before this one; when the page itself last sent the context to sleep
+  const nap = () => { napped = performance.now(); return ctx.suspend() };
   function context() {
     if (ctx) return ctx;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {} // or the ring switch mutes Web Audio
     ctx = new AudioContext({ latencyHint: 'playback' }); // a bigger buffer: 20 ms later, and a slow phone drops far less
     ctx.addEventListener('statechange', () => {
-      if (!wanted) return;
+      const before = was; was = ctx.state; if (!wanted) return;
+      // Headphones pulled out, the car switched off: the iPhone stops all of a page's sounds, without the 'interrupted' of a call. It stays stopped
+      if (was === 'suspended' && before === 'running' && silent?.paused && performance.now() - napped > 2000) return API.onState?.('stopped');
       if (ctx.state !== 'running') away = performance.now();
       API.onState?.(ctx.state === 'running' ? 'running' : 'suspended');
       if (ctx.state === 'suspended') { wake(); setTimeout(wake, 500) } // (Safari's 'interrupted': something else has the sound, leave it)
@@ -120,7 +124,7 @@
   }
   function park() {
     wanted = false; clearTimeout(parkT);
-    parkT = setTimeout(() => { if (wanted) return; ctx.suspend(); silent?.pause(); clearInterval(watchT); watchT = 0 }, 700);
+    parkT = setTimeout(() => { if (wanted) return; nap(); silent?.pause(); clearInterval(watchT); watchT = 0 }, 700);
   }
   // Once a second: does the audio clock keep up with the wall? Standing still means the phone took the sound away without
   // saying so. Losing 3% twice in a row over five seconds means dropouts: go light (fewer voices, no reverb or echo).
@@ -130,7 +134,7 @@
     if (!prepared || ctx.state !== 'running' || document.hidden || !last || wall - last.wall > 3) { last = { wall, t, wall0: wall, t0: t }; still = 0; return }
     if (t - last.t < 0.05) still++; else still = kicks = 0;
     last.wall = wall; last.t = t;
-    if (still === 2) { still = 0; API.onState?.(++kicks > 2 ? 'lost' : 'stuck'); ctx.suspend().then(wake, () => {}) } // asleep and awake again often helps
+    if (still === 2) { still = 0; API.onState?.(++kicks > 2 ? 'lost' : 'stuck'); nap().then(wake, () => {}) } // asleep and awake again often helps
     if (wall - last.wall0 < 5) return;
     slow = !kicks && t - last.t0 < 0.97 * (wall - last.wall0) ? slow + 1 : 0; last = null;
     if (slow === 2 && !API.light) {
@@ -155,7 +159,7 @@
       const repl = await S.initStrudel(timers); // synths only: no samples, no eval
       await breath();
       hbRegisterVoices(); hbInstallLimiter();
-      repl.setCps(cps); if (!wanted) c.suspend(); // (where the browser lets it run before a tap)
+      repl.setCps(cps); if (!wanted) nap(); // (where the browser lets it run before a tap)
       prepared = true;
       return { repl, ftype, ladder: ftype === 'ladder', ctx: c };
     })().catch((e) => { ready = null; throw e }); // a failed start can be retried on the next tap

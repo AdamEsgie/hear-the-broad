@@ -99,7 +99,7 @@ const HUD = (() => {
   // ---- layout ------------------------------------------------------------------------------------------------------------------------------
   H.layout = (ins) => {
     const W = PX.VW, HH = PX.VH, u = PX.unit, wide = W > HH * 1.05, pad = (x) => Math.max(4, Math.ceil(x / u));
-    const l = pad(ins.l), r = W - pad(ins.r), t = Math.max(4, Math.ceil(ins.t / u) + 1), b = HH - Math.max(2, Math.ceil(ins.b / u) - 5); // (the home bar needs no more than its own line)
+    const l = pad(ins.l), r = W - pad(ins.r), t = Math.max(4, Math.ceil(ins.t / u) + 1), b = HH - Math.max(2, Math.ceil(ins.b / u)); // (clear of the home bar and of the screen's round corners: opened from a Home Screen there is no browser bar below)
     const row = wide && r - l >= 270; // four keys, NOW among them, and six meters of 22
     const h = !row && HH < 340 ? 22 : 24, by = b - h, my = row ? by : by - 2 - h, k = row ? (r - l > 420 ? 32 : r - l < 300 ? 24 : 28) : 28; // k: a key's width
     const L = { W, H: HH, wide, row, l, r, t, by, my, h, k };

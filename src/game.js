@@ -34,8 +34,12 @@
   const ask = (name, ms) => { try { const r = P[name](ms); if (r && r.catch) r.catch(mute) } catch { mute() } };
 
   // What the player tells, as it happens. Not looked up once a frame: pressed again, play can fail faster than a frame, and with the same words
+  let prior = {}; // the player before this news of it
   let fault = null, news = null; // a failure that stands, and its words on the screen; what a screen reader is told once there is sound
   function told(s) {
+    const p = prior; prior = { status: s.status, loading: s.loading };
+    if (s.status === 'paused' && p.loading) st.ask = null; // paused before the demo of a meter could begin: then it does not
+    if (s.status === 'paused' && p.status === 'scrubbing' && st.moving) { st.glide = st.drag = null; st.moving = false } // headphones pulled out under a moving hand: it stops there
     if (fault && s.error !== fault.error) { if (st.msg === fault.msg) st.msg = null; fault = null; UI.say('') } // tried again: its words go, so that the same ones are news if it fails again
     if (s.error) { news = null; if (!fault) { say(/library/.test(s.error) ? 'The sound did not load. Press play to try again.' : 'Those readings did not load. Try again in a moment.', 8); fault = { error: s.error, msg: st.msg } } }
     if (news && s.status === 'playing' && !s.loading) { UI.say(news()); news = null }
@@ -189,10 +193,10 @@
   let led = null; // the last tap on the map that led somewhere: { x, y, t }. A second one on that spot before it is there is a double tap, and changes nothing
   const near = (x, y, o) => Math.hypot(x - o.x, y - o.y) * PX.unit < TIP;
   function press(e) {
-    if (st.drag || st.shift || st.view === 'title' || e.button || fixed()) return;
-    const x = artX(e), y = artY(e), again = !!led && st.t - led.t < HOP && near(x, y, led), little = !again && e.target.dataset.id === 'place' && R.overview && st.little; // little: the strip of the years in the river view
+    if (st.drag || st.shift || st.view === 'title' || e.button || fixed() || (e.target === canvas && e.clientY > innerHeight - insets.b)) return; // (the lowest edge belongs to the phone)
+    const x = artX(e), y = artY(e), on = st.glide, again = !!led && st.t - led.t < HOP && near(x, y, led), little = !again && e.target.dataset.id === 'place' && R.overview && st.little; // little: the strip of the years in the river view
     if (!again) st.glide = led = null;
-    st.drag = { id: e.pointerId, little, again, bare: e.target === canvas, y, x, x0: x, t: e.timeStamp, t0: e.timeStamp, v: 0, strip: !again && inStrip(x, y) }; if (st.drag.strip) { grab(); hold(e); stripTo(x) } wake();
+    st.drag = { id: e.pointerId, little, again, bare: e.target === canvas, y, x, x0: x, t: e.timeStamp, t0: e.timeStamp, v: 0, strip: !again && inStrip(x, y), going: st.moving, on, mapMs: st.mapMs, went: st.went }; if (st.drag.strip) { grab(); hold(e); stripTo(x) } wake();
   }
   const hold = (e) => { if (/^(date|her)$/.test(doc.activeElement.dataset.id)) doc.activeElement.blur(); try { canvas.setPointerCapture(e.pointerId) } catch {} };
   canvas.addEventListener('pointerdown', press);
@@ -204,15 +208,16 @@
     if (st.t - st.dragged < 0.35 && /^(date|canoe|place|her)$/.test(id)) stop();
     else if (id === 'canoe' && e.detail && !st.shift && (Math.abs(x - MP.at[0]) > 7 || Math.abs(y - MP.at[1]) > 4)) { const clue = MP.clueAt(x, y, 0); if (clue) { stop(); led = { x, y, t: st.t }; visit(clue) } } // the canoe's place is larger than the canoe, and a clue may lie beside it
   }, true);
+  const sideways = (e, d) => { const x = Math.abs(artX(e) - d.x0), y = Math.abs(artY(e) - d.y); return x >= 3 && (x > y || (x >= 8 && 2 * x > y)) }; // (up from the bottom is the way out of the app, and never quite straight. A thumb's arc is flatter)
   addEventListener('pointermove', (e) => {
     const d = st.drag; if (!d || e.pointerId !== d.id) return; let x = artX(e); if (d.strip) return stripTo(x);
     if (d.again) { if (st.shift || Math.abs(x - d.x0) < 3) return; d.again = false; st.glide = led = null } // (the second tap was the beginning of a drag)
     if (d.little) { // it opens the map and goes on along the same strip
-      if (st.view === 'river' && Math.abs(x - d.x0) >= 3) { hold(e); openMap('place', true); grab() }
+      if (st.view === 'river' && sideways(e, d)) { hold(e); openMap('place', true); grab() }
       return st.view === 'map' ? along(x, ...d.little) : undefined;
     }
     if (st.view === 'map') { const far = REACH + 0.3 * Math.max(0, e.timeStamp - d.t0 - 200); x = d.x0 + clamp(x - d.x0, -far, far) } // (a whip across a wide window is a fling too)
-    if (!st.moving) { if (Math.abs(x - d.x0) < 3) return; grab(); hold(e); d.x = d.x0 + 3 * Math.sign(x - d.x0) }
+    if (!st.moving) { if (!sideways(e, d)) return; grab(); hold(e); d.x = d.x0 + 3 * Math.sign(x - d.x0) }
     const dx = x - d.x, dt = Math.max(1, e.timeStamp - d.t) / 1000; d.v = lerp(d.v, dx / dt, 0.4); d.x = x; d.t = e.timeStamp; move(-dx);
   });
   function drop(e) {
@@ -225,7 +230,13 @@
     const run = d.strip || d.little || st.view !== 'map' || e.timeStamp - d.t > 80 ? 0 : -d.v * 0.28, most = Math.min(FLING, Math.max(0, REACH - Math.abs(d.x - d.x0)));
     if (Math.abs(run) > 6 && !calm()) glideTo(st.handMs + clamp(run, -most, most) * MP.DPP * D, 0.7, (u) => 1 - (1 - u) ** 3); else letGo();
   }
-  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  // The phone took the finger for itself: the way home, the next app, a call. That is no tap and no letting go: all is as it was before
+  function undo(d) {
+    if (d.going) { if (!d.on) return letGo(); moveTo(d.on.to); return land(d.on) } // (it was on its way somewhere already)
+    st.moving = false; st.glide = null; st.prev = null; st.mapMs = d.mapMs; st.went = d.went; ask('scrubCancel'); if (d.little && st.view === 'map') { st.shift = null; leave() }
+  }
+  function taken(e) { const d = st.drag; if (!d || e.pointerId !== d.id) return; st.drag = null; if (st.moving && !d.again) undo(d); wake() }
+  addEventListener('pointerup', drop); addEventListener('pointercancel', taken);
   const atEnd = (dir) => dir > 0 && !st.moving && P.state.status === 'playing' && P.position().mode === 'now'; // nothing lies beyond now: let it play
   addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) return; // that is the page being enlarged, by wheel or by pinch
@@ -342,9 +353,10 @@
 
   // ---- begin ---------------------------------------------------------------------------------------------------------------------------------------------
   PX.attach(canvas); notch(); UI.onTouch = wake; P.onChange(told); R.on('now', wake); R.on('weather', wake); R.on('archive', () => { MP.find().then(wake, () => {}); wake() });
-  addEventListener('resize', () => { notch(); st.tags = null; wake() });
+  const fit = () => { notch(); st.tags = null; wake() }; addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe($('#safe'), { box: 'border-box' }); // (from a Home Screen an iPhone may tell the size of its edges late, and of that alone there is no event)
   for (const e of ['visibilitychange', 'focusin', 'focusout']) doc.addEventListener(e, wake);
-  doc.addEventListener('visibilitychange', () => { if (doc.hidden && st.moving) { const g = st.glide; st.drag = null; if (g) { moveTo(g.to); land(g) } else letGo() } }); // no frame would come to end the move
+  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) return; const g = st.glide, d = st.drag; st.drag = null; if (!st.moving) return; if (g) { moveTo(g.to); land(g) } else if (d) undo(d); else letGo() }); // no frame would come to end the move
   if (args.has('htbdebug')) window.HTB = { st, act, stat, start, toggle, goPast: P.playFrom, get asleep() { return asleep } };
   requestAnimationFrame(tick);
   setTimeout(() => P.prepare().catch((e) => console.warn('[hear the Broad] the sound is not ready:', e.message)), 60); // behind the title, so that the first tap only opens the door
