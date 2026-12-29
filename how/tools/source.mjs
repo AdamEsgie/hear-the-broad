@@ -1,7 +1,5 @@
 // Where the page's scripts come from: its own in how/src, all others from the main page's folder, so that it runs what the site ships.
 //   source(mainDir) -> read(name) -> text.   node how/tools/source.mjs pixel.js prints one
-// how/src/adapter.js is the one file both have. The main page's is newer, by comments and by one line that keeps a failed load out of the
-// console, which sound.js does here. The page is as it was published until how/src/adapter.js is deleted; then it takes the main page's
 import fs from 'node:fs';
 import path from 'node:path';
 export const HOW = path.join(import.meta.dirname, '..'), MAIN = path.join(HOW, '..', 'src');

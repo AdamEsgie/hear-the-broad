@@ -1,34 +1,25 @@
 # How the music is made
 
-I wanted to give our river a voice and use the publicly available real data collected about it to do so.
+I love Asheville and its waterways. I first came across USGS data when looking to see what the E. coli levels were before paddling down the French Broad (shout out [frenchbroadwaterquality.com](https://frenchbroadwaterquality.com)). I was looking for an excuse to try out [Strudel](https://strudel.cc/) and wondered if, with that tool, all the publicly available data could be tied together to give the river a programmatically generated "voice". From there, this project was born.
 
-Four USGS gauges read the river, at Rosman, Fletcher, Asheville and Marshall. The weather comes from NOAA, which keeps its climate archive here in Asheville. [Strudel](https://strudel.cc/) plays the notes in your browser.
+The love of video games, cats and cryptids fueled the rest. I hope you enjoy it!
 
 ## The tune
 
-This is Friday, June 7, 2019. The line is the river's flow at Rosman from midnight to midnight, and the blocks are the tune it made. When the river comes up the notes go up, and when it drops they come down.
+I chose the key of D because I've always liked how that chord sounds on guitar. Otherwise most other aspects of the music are influenced based on the data coming off the 4 gauges (Asheville, Fletcher, Rosman and Marshall). The example below shows how the flow of the river maps to a scale which influences all aspects of the music created.
 
 [tune]
 Buttons: The river | The tune | Add chords | Whole band
-Caption: The river button plays the line itself, which you won't hear on the main page.
-
-Whichever changes most that day, Rosman, Fletcher or Marshall, gets the tune. Asheville always has the bass.
+Caption: "The river" button plays the line itself, which you won't hear on the main page.
 
 ## What the river changes
 
-- **Flow** How busy the band is, from hardly any drums in low water to a full kit in high water. A flood gets its own dark music, with the drums at half speed.
+Other than the flow, here are a few more details on what influences the music. The buttons on the main page help give audio examples of each.
+
 - **Trend** Which chords go under the tune, depending on whether the river is rising or falling.
-- **Rain** Extra notes, and more of them in a hard rain.
+- **Rain** Extra notes.
 - **Mud** How dull the synths sound.
 - **Oxygen** How bright the chords are.
 - **Temp** The scale. Cold water plays minor and warm water plays major.
-
-These are the meters on the main page. Tap one there to hear it go from low to high.
-
-## What stays the same
-
-The home key is D and the tempo is 96 beats a minute. Rosman is a whistle, Fletcher is a lead synth and Marshall is a reed. The chord progressions and drum patterns are stored, and the river picks which ones play.
-
-None of the notes are random. The same day plays the same way every time you jump to it.
 
 Data: [USGS](https://waterdata.usgs.gov/) and [NOAA](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND:USW00003812/detail). Synths: [Strudel](https://strudel.cc/), © 2022 Strudel contributors, [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The [code for this site]({source}) has the same license.
