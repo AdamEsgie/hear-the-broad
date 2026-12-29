@@ -834,9 +834,9 @@ const VS = (() => {
     const { s, yR } = G, B = S_.bank, X = G.off[4], fl = s.floor, xn = G.mist[4], air = B + 9,
       clear = town.right * clamp((30 - (fl - G.townY)) / 10, 0, 1); // a town this close to the water has nothing standing before it
     for (let x = x0; x < x1; x++) {
-      const wx = X + x, f = x > xn ? clamp((x - xn) / 60, 0, 1) : 0, wave = ((Math.sin(wx / 23) + Math.sin(wx / 9.1)) * 1.2) | 0,
-        y = Math.min(fl - 2 - wave, yR - 1 + Math.round(f * 9)), tuft = f > 0.1 ? 0 : (hash(wx, 41) * hash(wx >> 3, 48) * 4) | 0;
-      const deep = G.snow && f < 0.1 ? Math.round(G.snow * 2.6 + 1.4 * hash(wx >> 2, 49) - 0.5) : 0; // the last row stays dark: there the water begins
+      const wx = X + x, f = x > xn ? clamp((x - xn) / (s.wide ? G.mistLen * 1.5 : 60), 0, 1) : 0, wave = ((Math.sin(wx / 23) + Math.sin(wx / 9.1)) * 1.2) | 0,
+        y = Math.min(fl - 2 - wave, yR - 1 + Math.round(f * 9)), tuft = f > 0.1 && !s.wide ? 0 : (hash(wx, 41) * hash(wx >> 3, 48) * 4) | 0;
+      const deep = G.snow && (f < 0.1 || s.wide) ? Math.round(G.snow * 2.6 + 1.4 * hash(wx >> 2, 49) - 0.5) : 0; // the last row stays dark: there the water begins
       for (let j = Math.max(0, y - tuft); j <= yR && j < H; j++) {
         const q = j - fl;
         if (deep && j >= y && j < Math.min(y + deep, yR)) { ix[j * W + x] = SNOWBANK + (j > y && (j === y + deep - 1 || hash(wx >> 1, j) < 0.25) ? 1 : 0); continue }
@@ -847,7 +847,7 @@ const VS = (() => {
     for (let j = Math.floor((X + x0 - 14) / 17); j <= (X + x1 + 14) / 17; j++) {
       if (hash(j, 42) > 0.5) continue;
       const x = j * 17 + ((hash(j, 43) * 14) | 0) - X;
-      if (x > xn + 10 || x < clear) continue;
+      if ((x > xn + 10 && !s.wide) || x < clear) continue;
       const green = hash(j, 45) < 0.22, thin = !green && hash(j, 46) < G.bare, y = Math.min(fl - 1, yR),
         sh = (green ? PINE : thin ? SNAG : HEAD)[(hash(j, 44) * (green || thin ? 6 : 8)) | 0];
       for (const [dx, dy, c] of sh) {
@@ -1153,8 +1153,8 @@ const VS = (() => {
     V.yB = floor;
     const bq = Math.round(leaf.bare * 4) / 4, G = { s, yR, hNow, jump, snow, fall, bare: bq, sunny: Math.abs(azq) < 0.3 ? -0.3 : q(azq, 5),
       off: LAYERS.map((L) => Math.round(hNow * L.px) - canoeX).concat(Math.floor(hNow * 11) - canoeX), half: wide ? 52 : 36,
-      glow: [0, 0, 0, 0], mist: [], mistLen: Math.max(30, (W - canoeX) * 0.72) };
-    const ahead = s.nowMs / HOUR - hNow; for (let k = 0; k < 5; k++) G.mist.push(canoeX + ahead * (k < 4 ? LAYERS[k].px : 11) + 5);
+      glow: [0, 0, 0, 0], mist: [], mistLen: wide ? (W - canoeX) * 2 : Math.max(30, (W - canoeX) * 0.72) }; // (on a wide screen a third of the picture lies ahead: there it is only a veil, and the ridges go on to the edge)
+    const ahead = s.nowMs / HOUR - hNow; for (let k = 0; k < 5; k++) G.mist.push(canoeX + ahead * (k < 4 ? LAYERS[k].px : 11) + (wide ? 25 : 5));
     const plan = wide ? (H < SHORT ? 'short' : 'wide') : H < SMALL ? 'small' : 'tall';
     G.townY = Math.round(lerp(top + span * TOWN[plan], floor - (plan === 'wide' ? 15 : 13), s.titled || 0));
     G.rest = top + span * LAYERS[3].base;

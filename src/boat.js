@@ -67,7 +67,7 @@ const BOAT = (() => {
     C: [0.6, 0.17, 30], c: [0.71, 0.155, 36], D: [0.42, 0.125, 25], K: [0.9, 0.035, 82], h: [0.86, 0.09, 88], H: [0.55, 0.12, 30],
       s: [0.76, 0.07, 55], S: [0.62, 0.07, 45], q: [0.52, 0.11, 45], Q: [0.4, 0.09, 38], u: [0.62, 0.115, 52], k: [0.2, 0.02, 280],
     m: [0.59, 0.17, 12], M: [0.47, 0.145, 8], f: [0.98, 0.012, 240], F: [0.78, 0.045, 255],
-    j: [0.66, 0.12, 238], J: [0.52, 0.12, 250], p: [0.4, 0.05, 265], w: [0.93, 0.025, 85], a: [0.6, 0.085, 58], e: [0.5, 0.085, 50],
+    j: [0.66, 0.12, 238], J: [0.52, 0.12, 250], p: [0.4, 0.05, 265], P: [0.3, 0.045, 268], w: [0.93, 0.025, 85], a: [0.6, 0.085, 58], e: [0.5, 0.085, 50],
       n: [0.22, 0.02, 280], r: [0.62, 0.17, 28], o: [0.74, 0.085, 72], O: [0.92, 0.03, 85], i: [0.24, 0.02, 270], L: [0.97, 0.09, 95],
       l: [0.86, 0.15, 78], t: [0.75, 0.135, 62], T: [0.58, 0.125, 48], y: [0.7, 0.11, 15], g: [0.24, 0.03, 120], G: [0.93, 0.025, 85],
   };
@@ -99,7 +99,7 @@ const BOAT = (() => {
   const face = (brow, eyes, cheeks, chin) => ['..uuu..', '.uuuuu.', brow, eyes, cheeks, chin], cowl = (brow, eyes, cheeks, chin) => ['..jjj..', '.jjjjj.', brow, eyes, cheeks, chin];
   const FRONT = { calm: face('quusuuq', 'usksksu', 'usssssu', 'qusSsuq'), oh: face('quusuuq', 'usksksu', 'usssssu', 'qusksuq'), up: face('usksksu', 'usssssu', 'usskssu', 'qusssuq') },
     HOODED = { calm: cowl('jjsssjj', 'jsksksj', 'jsssssj', '.jsSsj.'), oh: cowl('jjsssjj', 'jsksksj', 'jsssssj', '.jsksj.'), up: cowl('jsksksj', 'jsssssj', 'jsskssj', '.jsssj.') };
-  const LOCKS = ['qu...uq', 'qu...uq', 'Q.....Q'], CHEST = ['..jjj..', '.jjjjj.', '.jjjjj.', '.Jjjjj.', '.Jjjjj.', '.JJjjj.', '.JJjjj.'], LEGS = ['ppppp', ...Array(11).fill('pp.pp')];
+  const LOCKS = ['qu...uq', 'qu...uq', 'Q.....Q'], CHEST = ['..jjj..', '.jjjjj.', '.jjjjj.', '.Jjjjj.', '.Jjjjj.', '.JJjjj.', '.JJjjj.'], LEGS = ['ppppp', 'ppppp', ...Array(10).fill('ppPpp')];
   const turned = (rows) => rows.map((x) => [...x].reverse().join('')), HATS = { // upright, tipped to the right, on its head, tipped to the left
     straw: [['...hhh...', '..hhhhh..', '..HHHHH..', 'hhhhhhhhh'], ['...hhh..', 'h..hhhh.', '.hHhhhhh', '..hHhhh.', '...hHhh.', '....hHh.', '.....hh.', '......hh']],
     wool: [['...ww..', '.Mmmmm.', 'MMmmmmm', 'wwwwwww'], ['.....ww', '..mmmww', '.mmmmm.', 'wmmmmmm', 'wwmmmmm', '.wwwmm.', '...www.']],
