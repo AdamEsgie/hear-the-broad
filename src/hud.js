@@ -138,7 +138,7 @@ const HUD = (() => {
   function places(L, st, act) {
     const p = metAt(L);
     WHO.forEach((who, i) => {
-      const met = st.met[who], x = p.x + i * p.dx, y1 = p.y + i * p.dy, since = st.fresh && st.fresh.who === who ? st.t - st.fresh.t : 9, lit = since < 4 && (act.calm || since % 0.5 < 0.3);
+      const met = st.met[who], x = p.x + i * p.dx, y1 = p.y + i * p.dy, since = st.fresh && st.fresh.who === who ? st.t - st.fresh.t : 9, bell = st.party ? st.party.a - (st.party.rang[i] ?? 2.4 + 0.625 * i) : -1, lit = (since < 4 && (act.calm || since % 0.5 < 0.3)) || (bell > 0 && bell < 1.6) || (!!st.party && act.calm); // (all four found: one after the other, on the notes of calls.js)
       const down = hit('met-' + who, x - (p.dx ? 4 : 5), y1 - (p.dx ? 4 : 3), p.dx || 24, p.dy || 24, act.metLabel(who, i), () => act.met(who)) ? 1 : 0, y = y1 + down; panel(x, y, SLOT, SLOT);
       if (met) { PX.rect(x + 2, y + 2, SLOT - 4, SLOT - 4, BLUE[lit ? 1 : 0]); PX.sprite(MET[who], x + 2, y + 2, TINT[who]) } else PX.sprite(LINE[who], x + 2, y + 2, { x: K.faint });
       if (lit || UI.focused('met-' + who)) ring(x, y1, SLOT, SLOT);
@@ -220,7 +220,9 @@ const HUD = (() => {
     letters(SMALLWORDS, L.l, L.t, 1); letters(BIGWORD, L.l, L.t + 11, 2);
     corner(L, 'about', 'About', act.about, (x, y) => PX.text('?', x + 6, y + 11, INK));
     const other = st.pet === 'cat' ? 'dog' : 'cat'; corner(L, 'pet', `Put the ${other} in the canoe`, act.pet, (x, y) => PX.sprite(PET[other], x + 3, y + 3, { w: INK, a: BLUE[3] }), 24); // it shows who would come aboard
-    places(L, st, act); playKey(L, st, act); let x = L.l + W + 2;
+    places(L, st, act);
+    if (act.allMet() && st.playing && !st.sel) { const x = L.canoeX - 26, y = VS.yR + L.canoeY - L.floor - 19; hit('her', x, y, 28, 24, 'Wave to her', act.wave); if (UI.focused('her') && !st.party) ring(x + 3, y + 2, 20, 20) }
+    playKey(L, st, act); let x = L.l + W + 2;
     timeKey('past', [x, L.by, W, L.h], 'Past: open the river of years', () => act.openMap('past'), REW, 'past'); x += W + 2;
     if (past) { timeKey('now', [x, L.by, W, L.h], backTo(), act.now, FWD, nowWord(), true); x += W + 2 }
     const w = L.row ? clamp(L.r - x - 6 * 27 - 4, 54, past ? 112 : 114 + W) : L.r - x;

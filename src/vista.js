@@ -923,7 +923,7 @@ const VS = (() => {
 
   // ========================================================================================================= LIVING THINGS
   const motes = [], swell = [0, 0, 0, 0], flick = new Uint8Array(12);
-  let frost = 0, levelY = 0, bass = 0, hits = 0, leap = -1, leapAt = 0, look = 'ahead', lookTo = 0, boltT = -9, boltN = -1;
+  let worn = null, frost = 0, levelY = 0, bass = 0, hits = 0, leap = -1, leapAt = 0, look = 'ahead', lookTo = 0, boltT = -9, boltN = -1;
   V.note = (k, midi) => {
     void midi;
     if (k >= 0 && k < 4 && motes.length < 60) motes.push({ k, a: 0, x: (Math.random() - 0.5) * 8, v: 8 + Math.random() * 7,
@@ -983,14 +983,17 @@ const VS = (() => {
       };
       splash(Math.round(fishX - 10), ft); splash(Math.round(fishX + 10), ft - 1);
     }
-    if (move && ft > -0.15 && ft < 1.2) { look = 'fish'; lookTo = t + 0.4 }
+    if (!s.motion) look = 'ahead';
+    else if (move && ft > -0.15 && ft < 1.2) { look = 'fish'; lookTo = t + 0.4 }
     else if (t - boltT < 0.1) { look = 'up'; lookTo = t + 1.8 }
     else if (t > lookTo) look = hash(Math.floor(t / 7), 68) < 0.16 ? 'back' : 'ahead';
     if (s.heed) look = s.heed; // (critters.js: the dog has noticed something)
+    const party = s.party ?? null; if (party != null && !s.heed) look = s.motion ? BOAT.look(party) : 'heedBack'; // (she stands up and waves: boat.js)
+    const dress = { hood: (s.rain || 0) > 0.02 && !(s.snow > 0), wool: G.fall > 0.3 || (s.ground > 0.4 && !((s.rain || 0) > 0.02)) }; worn = party == null ? null : worn || dress; // (no other hat while she waves this one)
     const bored = s.pet === 'cat' && look === 'fish' && hash(leap, 69) < 0.5; // a cat does not get up for every fish
     // ---- the canoe
     const lift = s.still ? 0 : Math.sin(t * 1.7) * lerp(0.6, 1.6, clamp(flow, 0, 1)) + bass * 1.3,
-      y = Math.round(yR + 1 + (s.canoeY - s.floor) + lift), stroke = s.stroke == null ? null : ((s.stroke % 1) + 1) % 1, lamp = day < 0.4;
+      y = Math.round(yR + 1 + (s.canoeY - s.floor) + lift + (s.motion ? BOAT.bob(party) : 0)), stroke = s.stroke == null ? null : ((s.stroke % 1) + 1) % 1, lamp = day < 0.4;
     // its shadow in the water
     for (let r = 0; r < 7; r++) for (let x = 3 + r * 2; x < 45 - r * 2; x++) if (((x + r + (tick >> 2)) & 1) || r < 2) PX.set(canoeX - 24 + x,
       y + r, wat.dark);
@@ -1002,8 +1005,11 @@ const VS = (() => {
     frost = clamp(frost + (s.snow > 0 && s.motion ? s.dt / 9 : s.snow > 0 ? 1 : G.jump || s.still ? -1 : -s.dt / 5), 0, 1); // a little lies on the canoe while it snows
     if (s.under) s.under(y); // (critters.js: something swims beneath the canoe)
     const o = BOAT.draw({ x: canoeX, y, pal: boatPal, pet: s.pet, t: move ? t : null, stroke, look: bored ? 'ahead' : look, wag: move && (tick >> 1) % 2 === 0 && (bass > 0.35 || look === 'fish'),
-      blink: move && tick % 61 < 2, ears: look !== 'ahead' || bass > 0.7, lamp, hood: (s.rain || 0) > 0.02 && !(s.snow > 0), wool: G.fall > 0.3 || (s.ground > 0.4 && !((s.rain || 0) > 0.02)), frost });
+      blink: move && tick % 61 < 2, ears: look !== 'ahead' || bass > 0.7, lamp, party, still: !s.motion, ...(worn || dress), frost });
     PX.rect(canoeX - 21, y, 43, 1, wat.gl);
+    if (party != null && s.motion) for (const [at, side, big] of BOAT.SPLASH) { // drops, where an end of the canoe goes down
+      const u = (party - at) / 0.55; if (u > 0 && u < 1) for (let k = 0; k < 4 + 4 * big; k++) { const v = 0.4 + hash(k, at * 100); PX.set(Math.round(canoeX + side * (21 + (3 + 9 * v * big) * u + (k & 3))), Math.round(y - Math.sin(Math.PI * u) * 11 * v * big), k & 1 ? wat.gl : wat.g2) }
+    }
     if (o.blade) { PX.rect(o.blade[0] - 3, y + 2, 3, 1, wat.gl); PX.rect(o.blade[0] + 2, y + 3, 3, 1, wat.gl) }
     // the lantern, in the river
     if (lamp) for (let k = 0; k < 8; k++) {

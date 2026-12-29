@@ -56,7 +56,7 @@
     else { st.glide = st.drag = null; st.moving = false; news = null; P.pause(); UI.say('Paused') }
     wake();
   }
-  function now() { st.moving = false; st.glide = null; if (st.msg && st.msg.glide) st.msg = null; st.sel = null; st.prev = null; ask('playNow'); if (st.view === 'map') shift(() => { st.view = 'river' }); UI.say(`${HUD.nowWord()}, ${where(R.asOf, true)}`); wake() }
+  function now() { st.party = null; st.moving = false; st.glide = null; if (st.msg && st.msg.glide) st.msg = null; st.sel = null; st.prev = null; ask('playNow'); if (st.view === 'map') shift(() => { st.view = 'river' }); UI.say(`${HUD.nowWord()}, ${where(R.asOf, true)}`); wake() }
 
   function grab() {
     if (st.moving) return; endDemo(); st.msg = null; st.moving = st.everMoved = true; st.exact = false; st.handMs = st.view === 'map' ? st.mapMs : P.position().ms; if (st.view === 'map') st.went = true;
@@ -131,12 +131,27 @@
   const metLabel = (who, i) => (st.met[who] ? `${NAME[who]}, found. Go back to ${RV.date(st.met[who])}` : `Sighting ${i + 1} of 4, not found yet`);
   function met(who) {
     const ms = st.met[who]; if (!ms) return say('Not found yet. Look around in the past.', 4); if (st.shift) return;
-    shift(() => { endDemo(); st.moving = false; st.glide = st.drag = st.prev = null; ask('playFrom', ms - BEFORE); say(`${NAME[who]}, ${RV.date(ms)}`, 4) });
+    shift(() => { endDemo(); st.party = null; st.moving = false; st.glide = st.drag = st.prev = null; ask('playFrom', ms - BEFORE); say(`${NAME[who]}, ${RV.date(ms)}`, 4) });
+  }
+  // All four found: once their last visitor has gone she stands up in the canoe and waves her hat (boat.js), by itself once in this browser, and then whenever she is tapped
+  const WAVED = 'htb-waved', PLAYED = 4, sham = /^#four$/i.test(location.hash); let waved = false; try { waved = !!localStorage.getItem(WAVED) } catch {} // (PLAYED: after so many seconds it has been seen)
+  if (sham) { waved = false; for (const [i, k] of Object.keys(NAME).entries()) st.met[k] ??= [588736800000, 1541556000000, 1264888800000, 1090458000000][i] } // #four, to try it: as if all four had been found. Nothing of that is kept
+  const store = (k, v) => { if (!sham) try { localStorage.setItem(k, v) } catch {} }, allMet = () => Object.keys(NAME).every((k) => st.met[k]);
+  const free = () => st.view === 'river' && !st.titled && !st.shift && !st.moving && !st.sel && !st.ask && !st.about && !P.state.demo;
+  const soon = () => [1, 2, 3, 4].some((k) => { const n = RV.who(st.pos.ms + k * H); return n && n.from > st.pos.ms }); // (someone else is about to come: a night picked on the map)
+  function wave() { if (st.party || !allMet() || !free() || !st.playing) return; st.party = { kind: 'four', from: st.pos.ms, a: 0, rang: [], first: !waved }; UI.say('She stands up in the canoe and waves to you.'); wake() }
+  function party(dt) { // it goes by its own clock, which stands while the river is paused; whatever else is begun ends it
+    const p = st.party, v = CRITTERS.visit;
+    if (!p) { if (!waved && allMet() && free() && st.playing && !st.waiting && !st.msg && !P.state.blocked && (!v || (v.stay && v.t > 14)) && !soon()) wave(); return }
+    if (!free()) { st.party = null; return } if (!st.playing) return; const was = p.a; p.a += dt;
+    if (p.first && was < 1.5 && p.a >= 1.5) say('You found all four!', 5.5);
+    if (!waved && p.a > PLAYED) { waved = true; store(WAVED, '1') }
+    if (p.a > (calm() ? 6.4 : BOAT.PARTY)) { st.party = null; UI.say('She sits down again.') }
   }
   CRITTERS.onSeen = (v) => {
-    UI.say(TOLD[v.kind]); if (!st.met[v.kind]) { st.fresh = { who: v.kind, t: st.t }; st.msg = { text: `You found ${MEET[v.kind]}!`, until: st.t + 5 }; st.met = { ...keptMet(), ...st.met, [v.kind]: v.from }; try { localStorage.setItem(MET, JSON.stringify(st.met)) } catch {} wake() }
+    UI.say(TOLD[v.kind]); if (!st.met[v.kind]) { st.fresh = { who: v.kind, t: st.t }; st.msg = { text: `You found ${MEET[v.kind]}!`, until: st.t + 5 }; st.met = { ...keptMet(), ...st.met, [v.kind]: v.from }; store(MET, JSON.stringify(st.met)); wake() }
     const night = ((MP.dates || {})[v.kind] || []).find(([ms, hours]) => ms < v.to && v.from < ms + hours * H); if (!night) return; // (most nights have no clue)
-    seen.add(nameOf(v.kind, night[0])); try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...kept(), ...seen])])) } catch {} // (another tab may have seen others)
+    seen.add(nameOf(v.kind, night[0])); store(SEEN, JSON.stringify([...new Set([...kept(), ...seen])])); // (another tab may have seen others)
   };
   // To try one: with #siren, #lights and so on after the page's address (or ?egg=siren) the first tap starts a little before one of its nights, not now
   const TRY = { __proto__: null, siren: 588736800000, lights: 1541556000000, boojum: 1264888800000, 'boojum-fog': 662421600000, hellbender: 1090458000000, 'hellbender-day': 1031922000000 }; // Aug 27, 1988; Nov 6, 2018; Jan 30, 2010; Dec 28, 1990; Jul 21, 2004; Sep 13, 2002
@@ -153,8 +168,8 @@
   const about = () => { st.about = !st.about; UI.focus(st.about ? 'about-close' : 'about'); wake() };
   const hush = () => { if (!/paused|idle/.test(P.state.status)) toggle() }; // on the way to a page with sound of its own
   const PET = 'htb-pet'; try { st.pet = localStorage.getItem(PET) === 'cat' ? 'cat' : 'dog' } catch {} // who sits in the bow: kept in this browser
-  const pet = () => { st.pet = st.pet === 'cat' ? 'dog' : 'cat'; try { localStorage.setItem(PET, st.pet) } catch {} UI.say(`The ${st.pet} is in the canoe.`); wake() };
-  const act = { start, toggle, now, hush, openMap, closeMap, enter, hop, pick, demo, landmark, isNow, about, pet, met, metLabel, get calm() { return calm() } };
+  const pet = () => { st.pet = st.pet === 'cat' ? 'dog' : 'cat'; store(PET, st.pet); UI.say(`The ${st.pet} is in the canoe.`); wake() };
+  const act = { start, toggle, now, hush, openMap, closeMap, enter, hop, pick, demo, landmark, isNow, about, pet, met, metLabel, wave, allMet, get calm() { return calm() } };
 
   // the screen breaks into big pixels and comes back somewhere else
   function shift(mid) { if (calm()) mid(); else st.shift = { t: 0, mid }; wake() }
@@ -179,14 +194,14 @@
     if (!again) st.glide = led = null;
     st.drag = { id: e.pointerId, little, again, bare: e.target === canvas, y, x, x0: x, t: e.timeStamp, t0: e.timeStamp, v: 0, strip: !again && inStrip(x, y) }; if (st.drag.strip) { grab(); hold(e); stripTo(x) } wake();
   }
-  const hold = (e) => { if (doc.activeElement.dataset.id === 'date') doc.activeElement.blur(); try { canvas.setPointerCapture(e.pointerId) } catch {} };
+  const hold = (e) => { if (/^(date|her)$/.test(doc.activeElement.dataset.id)) doc.activeElement.blur(); try { canvas.setPointerCapture(e.pointerId) } catch {} };
   canvas.addEventListener('pointerdown', press);
   // the date and the canoe lie in the middle of the map, where a thumb begins, and the little strip looks made for dragging: a drag may
   // start on them, and is then no press
-  $('#ui').addEventListener('pointerdown', (e) => { if (/^(date|canoe|place)$/.test(e.target.dataset.id)) press(e) });
+  $('#ui').addEventListener('pointerdown', (e) => { if (/^(date|canoe|place|her)$/.test(e.target.dataset.id)) press(e) });
   $('#ui').addEventListener('click', (e) => {
     const id = e.target.dataset.id, x = artX(e), y = artY(e), stop = () => { e.stopPropagation(); e.preventDefault() };
-    if (st.t - st.dragged < 0.35 && /^(date|canoe|place)$/.test(id)) stop();
+    if (st.t - st.dragged < 0.35 && /^(date|canoe|place|her)$/.test(id)) stop();
     else if (id === 'canoe' && e.detail && !st.shift && (Math.abs(x - MP.at[0]) > 7 || Math.abs(y - MP.at[1]) > 4)) { const clue = MP.clueAt(x, y, 0); if (clue) { stop(); led = { x, y, t: st.t }; visit(clue) } } // the canoe's place is larger than the canoe, and a clue may lie beside it
   }, true);
   addEventListener('pointermove', (e) => {
@@ -249,8 +264,9 @@
     if (st.ask && P.demo(st.ask)) { st.ask = null; st.selUntil = Infinity } // (as soon as there is a river to come back to)
     if (st.sel && !st.ask && !s.demo) st.sel = null; else if (st.sel && t > st.selUntil) st.sel = st.ask = null;
     if (st.msg && (t > st.msg.until || (st.msg.glide && st.msg.glide !== st.glide && !st.msg.glide.over))) st.msg = null; // (a glide broken off takes its words with it)
-    if (st.hints.length && t > st.hints[0][0] && st.view === 'river' && !st.shift && !st.sel && !st.msg && !st.moving && !st.about && !CRITTERS.visit) { const [, text, due] = st.hints.shift(); if (due()) say(text, 6) }
+    if (st.hints.length && t > st.hints[0][0] && st.view === 'river' && !st.shift && !st.sel && !st.msg && !st.moving && !st.about && !CRITTERS.visit && !st.party) { const [, text, due] = st.hints.shift(); if (due()) say(text, 6) }
     if (s.blocked && !st.msg) say(`${touch ? 'Tap' : 'Click'} anywhere for sound.`);
+    party(dt);
     if (st.shift) { const x = st.shift; x.t += dt; if (x.mid && x.t >= 0.2) { x.mid(); x.mid = null } if (x.t >= 0.4) st.shift = null }
   }
   function place() { // where the player is, and what the river was doing then
@@ -278,8 +294,8 @@
       top, left: L.l - 4, floor: L.floor, canoeX: Math.round(lerp(L.canoeX, L.wide ? Math.min(Math.max(L.W * 0.76, L.W / 2 + 98), L.W - 30) : L.W * 0.5, T)), canoeY: L.canoeY, wide: L.wide,
       keep: title ? st.word : [L.l - 2, L.t - 2, 63, 34], quiet: title ? st.quiet : null, titled: T, lampX: L.wide ? 0.82 : 0.8, lampY: st.word ? st.word[1] + Math.round(st.word[3] * 0.1) : 0,
       ms: pos.ms, nowMs: RV.now, hour, doy: c.doy, year: c.y, utc: c.off, rel: RV.rel, ver: RV.ver, lift: r.lift, level: r.x.A || 1, tu: r.tu, do: r.do, rain: r.shower, cloud: r.cloud, sky: r.sky, snow: r.snow, ground: r.ground,
-      env: voice.env, drum: voice.drum, loud: voice.loud, wave: voice.wave, midi: voice.midi, stroke: st.moving || st.waiting ? t * 1.6 : st.playing && !rests ? pos.cycle * 2 : null,
-      t, dt, motion: !calm(), still: calm() || !(st.playing || title || st.moving), tags: !!st.sel || st.names > t, mode: pos.mode, beat: (pos.bar || 0) + (pos.frac || 0), busy: st.moving || st.waiting || !!P.state.demo, pet: st.pet,
+      env: voice.env, drum: voice.drum, loud: voice.loud, wave: voice.wave, midi: voice.midi, stroke: st.party ? null : st.moving || st.waiting ? t * 1.6 : st.playing && !rests ? pos.cycle * 2 : null,
+      t, dt, motion: !calm(), still: calm() || !(st.playing || title || st.moving), tags: !!st.sel || st.names > t, mode: pos.mode, beat: (pos.bar || 0) + (pos.frac || 0), busy: st.moving || st.waiting || !!P.state.demo, pet: st.pet, party: st.party ? st.party.a : null,
     });
   }
   function drawMap(L) {
@@ -295,9 +311,9 @@
     if (st.view !== 'title') st.titled = Math.max(0, st.titled - dt / 1.6);
     const L = HUD.layout(insets), r = smooth(RV.demo(st.pos, st.read), dt); st.names = st.names > st.t ? st.names : 0; st.L = L;
     if (st.view === 'map') drawMap(L); else drawRiver(L, r, dt);
-    const s = P.state; CALLS.frame({ visit: CRITTERS.visit, pos: st.pos, playing: st.playing && !st.moving && !st.waiting && !s.demo && !s.blocked && !s.interrupted, view: st.view, light: HTB_ENGINE.light });
+    const s = P.state; CALLS.frame({ visit: CRITTERS.visit && !CRITTERS.visit.stay ? CRITTERS.visit : st.party || CRITTERS.visit, /* (she never talks over a visitor who comes and goes) */ pos: st.pos, playing: st.playing && !st.moving && !st.waiting && !s.demo && !s.blocked && !s.interrupted, view: st.view, light: HTB_ENGINE.light });
     if (st.shift) { const u = st.shift.t / 0.2; mosaic(1 + Math.round(15 * Math.max(0, u < 1 ? u : 2 - u) ** 1.4)) }
-    st.named = (st.names > 0 && !st.titled) || (!!st.sel && !!r.demo); // the gauges' names stand on their ridges at first, when asked, and through a demo
+    st.named = !st.party && ((st.names > 0 && !st.titled) || (!!st.sel && !!r.demo)); // the gauges' names stand on their ridges at first, when asked, and through a demo
     if (st.view === 'title') HUD.title(L, st, r, act); else if (st.view === 'map') HUD.map(L, st, act); else HUD.river(L, st, r, act);
     if (st.about) HUD.about(L, st, act);
     PX.flush(); UI.end(); tint();

@@ -16,6 +16,7 @@
 //   'lights'      one low bell on the bar line for the light that flares there
 //   'boojum'      two glass notes as the stone in his hand flashes, his steps, and Hootin' Annie's two notes from the next ridge
 //   'hellbender'  bubbles, and one low swell as it goes under the canoe
+//   'four'        all four found (game.js: st.party, in place of a visit): four low notes going up, one for each place that lights, and a bump as she sits down
 //
 // How it keeps time: every frame looks LOOK seconds ahead and goes over the sixteenths of the river's bars that have come into sight,
 // once each. The bars are the player's own, position(audio time). What a visitor does in the picture has an age (critters.js, TIMES);
@@ -26,7 +27,7 @@
 // ===================================================================================================================
 const CALLS = (() => {
   'use strict';
-  const { clamp, lerp, sstep, hash } = PX, BAR = 2.5, LOOK = 0.25, HOUR = 36e5, T = CRITTERS.TIMES;
+  const { clamp, lerp, sstep, hash } = PX, BAR = 2.5, LOOK = 0.25, HOUR = 36e5, T = { ...CRITTERS.TIMES, four: [0, 0, BOAT.PARTY - 1, BOAT.PARTY, 1] };
   const C = { notes: [], out: null, get sings() { const t = me && me.sang.length ? me.line + HTB_PLAYER.position().cycle * BAR : 0; return !!t && me.sang.some(([a, b]) => t >= a && t < b) } };
   let ac = null, me = null, hall = null, sung = { k: 0, no: -1 }; // the audio context; whoever is here, with all its nodes; the echo of the valley, made once: { buffer, i: how far it is, y }; how many songs the Siren of now has sung, and which one last
   const hz = (m) => 440 * 2 ** ((m - 69) / 12), odd = (n) => hash(me.v.from / HOUR, n), told = (kind, at, x) => { C.notes.push({ kind, at, ...x }); if (C.notes.length > 60) C.notes.shift() };
@@ -183,8 +184,16 @@ const CALLS = (() => {
     },
   };
 
+  VISIT.four = (x) => {
+    const p = me.v, a = x.age; p.midi ??= [];
+    if (once('again')) { while (p.rang.length && p.rang[p.rang.length - 1] > p.a - 0.12) { p.rang.pop(); p.midi.pop() } if (p.sat > p.a) p.sat = null } // (after a pause: what was planned and had not sounded yet, or only just, comes now)
+    const k = p.rang.length, last = p.midi[k - 1];
+    if (k < 4 && a > 1.8 && a < 5.5 && x.six % 4 === 0 && !(a - p.rang[k - 1] < 0.4)) { const m = pick([54, 57, 61, 66][k], last, last ? last + 2 : 50, 69, x, x.at, x.at + 1.2); if (m) { p.rang.push(a); p.midi.push(m); bell(x.t, m, 0.4, 0.8, 0.04, 2, 0.5, me.near, me.far); told('four', x.t, { midi: m, dur: 2.5, level: 0.4 }) } }
+    if (a > BOAT.TIMES.SIT + 0.2 && a < BOAT.TIMES.LAND && !p.sat) { p.sat = a; thud(x.t, 0.8) }
+  };
+
   // ---- how loud ------------------------------------------------------------------------------------------------------------
-  const SPACE = { siren: [1, 0.7, 0.116], lights: [0.7, 0.6, 0.125], boojum: [0.6, 0.8, 0.25], hellbender: [1, 0.25, 0.2] }; // how much comes straight to us, how much by way of the valley; and how loud all of it is on a quiet night
+  const SPACE = { siren: [1, 0.7, 0.116], lights: [0.7, 0.6, 0.125], boojum: [0.6, 0.8, 0.25], hellbender: [1, 0.25, 0.2], four: [0.8, 0.5, 0.17] }; // how much comes straight to us, how much by way of the valley; and how loud all of it is on a quiet night
   const PART = [0, 1, 1, 0.6, 1, 1, 0, 0.4], QUIET = 0.0032; // how much each part of the band counts (analyser ids: tunes, bass, arpeggio, chords, drums), and what a quiet night comes to
   function loud(now) { // the band as it has been these last seconds, against a quiet night: a flood is four times as loud, and they keep their place in it
     let s = 0; PART.forEach((w, id) => { const b = w && HTB_PLAYER.wave(id); if (!b) return; let x = 0; for (let i = 0; i < b.length; i += 4) x += b[i] * b[i]; s += (4 * w * x) / b.length });
