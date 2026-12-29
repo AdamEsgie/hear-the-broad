@@ -182,22 +182,25 @@ const HUD = (() => {
   // next. The ridges rise and fall with the river, so a name that has lost its place looks for a new one. sign, card: the rectangles
   // of the date and of the words below, if there are any
   function names(L, st, sign, card, met) {
-    const T = (st.tags = st.tags || []), C = VS.crest, end = PX.W - 1, town = VS.townSign, over = (o, x, w, y) => x < o.x + o.w + 3 && o.x < x + w + 3 && Math.abs(o.y - y) < 13;
+    const T = (st.tags = st.tags || []), C = VS.crest, end = PX.W - 1, street = VS.townTop(0, 0), over = (o, x, w, y) => x < o.x + o.w + 3 && o.x < x + w + 3 && Math.abs(o.y - y) < 13;
     const under = (r, x, w, y) => r && x < r[0] + r[2] + 2 && x + w > r[0] - 2 && y < r[1] + r[3] + 5 && y + 10 > r[1];
-    const topOf = (i, x, w) => Math.min(C[i][x + 6], C[i][Math.min(end, x + w - 4)], VS.yR - 16) + 7;
+    const topOf = (i, x, w) => {
+      const y = Math.min(C[i][x + 6], C[i][Math.min(end, x + w - 4)], VS.yR - 16) + 7; if (i !== 2) return y;
+      const roof = VS.townTop(x - 2, x + w + 2); let low = 0, next = roof < street ? roof : 1e4; for (let k = x; k < Math.min(end, x + w); k++) { low = Math.max(low, C[2][k]); next = Math.min(next, C[3][k]) } return Math.max(y, Math.min(low + 4, next - 11)); // (Asheville's stands under the part that sounds: clear of its line, of the roofs and of the next ridge, where there is room)
+    };
     const worthOf = (i, x, w) => { // how good a place is; -99: none at all
       const y = topOf(i, x, w), face = i < 3 ? Math.min(C[i + 1][x], C[i + 1][Math.min(end, x + (w >> 1))], C[i + 1][Math.min(end, x + w)]) + 7 - y : VS.yR + 7 - y;
       const boat = VS.yR + L.canoeY - L.floor - 23; // (the paddler's hat)
       if (face < 5 || under(card, x, w, y) || under(met, x, w, y) || (y + 10 > boat && over({ x: L.canoeX - 22, w: 44, y }, x, w, y)) || T.some((o, k) => o && k !== i && o.v > -99 && over(o, x, w, y))) return -99;
-      const off = Math.abs(x + w / 2 - L.canoeX); return Math.min(26, face) - off / 10 - (i < 3 && off < 34 + w / 2 ? 8 : 0) - (x > L.W * 0.6 ? 6 : 0) - (i < 2 && y + 9 > VS.townTop(x, x + w) ? 9 : 0); // near the part that sounds, but there one ridge hides another. Right of it is the mist. Not on the town
+      const off = Math.abs(x + w / 2 - L.canoeX), roof = VS.townTop(x - 2, x + w + 2), town = i < 3 && y + 10 > roof; // (the town stands before Asheville's ridge: there the name would be the town's)
+      return Math.min(26, face) - off / (i === 2 ? 5 : 10) - (i < 2 && off < 34 + w / 2 ? 8 : 0) - (x > L.W * 0.6 && i !== 2 ? 6 : 0) - (!town ? 0 : i < 2 ? 9 : roof < street ? 40 : 0); // near the part that sounds, but there one ridge hides another. Right of it is the mist. Not on the town
     };
     for (const i of [2, 3, 1, 0]) {
       const since = RV.since(RV.KEYS[i], st.pos.ms), s = RV.NAME[RV.KEYS[i]] + (since ? ` since ${since}` : ''), w = PX.smallW(s) + 6; let g = T[i]; // (a gauge that was not there yet says so)
-      if (i === 2) g = T[2] = { x: town[0], y: town[1], w, v: 0 }; // Asheville's stands under the town
-      else if (!g || g.w !== w || (st.t - g.t > 1 && worthOf(i, g.x, w) === -99)) {
+      if (!g || g.w !== w || (st.t - g.t > 1 && worthOf(i, g.x, w) === -99)) {
         g = T[i] = { x: 0, y: 0, w, v: -99, t: st.t };
         for (let x = L.l + 2; x < L.r - w; x += 4) { const v = worthOf(i, x, w); if (v > g.v) { g.v = v; g.x = x; g.y = topOf(i, x, w) } }
-      } else g.y += clamp(topOf(i, g.x, w) - g.y, -1, 1); // it follows its ridge slowly
+      } else g.y += clamp(topOf(i, g.x, w) - g.y, i === 2 && !st.moving ? -0.05 : -1, 1); // it follows its ridge slowly, and Asheville's does not jump with every note
       if (g.v === -99) continue; const y = Math.round(g.y);
       if (under(sign, g.x, w, y) || under(card, g.x, w, y)) continue;
       PX.veil(g.x, y, w, 9, OUT, 0.72); PX.rect(g.x, y, 1, 9, PART[i + 1]); PX.small(s, g.x + 4, y + 7, PART[i + 1]);

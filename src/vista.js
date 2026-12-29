@@ -53,7 +53,7 @@
 //   VS.crest[k][x]       the row of ridge k in column x, swelling voice included. The trees of the two near ridges stand up to
 //                        seven rows above it, and it is larger than VS.yR where the ridge is under water. Read it afresh each
 //                        frame: the arrays are the scene's own, and new ones take their place after a resize
-//   VS.yR                the water line. VS.townSign [x, y]   a clear spot under the city for its name
+//   VS.yR                the water line
 //   VS.townTop(x0, x1)   the row of the highest roof between two columns (all of them if left out), or of the street where there
 //                        is no building. Keep lettering above it. With titled at 1 it depends only on floor, so a title can
 //                        place its words by it and then hand their foot back as top
@@ -1158,7 +1158,7 @@ const VS = (() => {
     const plan = wide ? (H < SHORT ? 'short' : 'wide') : H < SMALL ? 'small' : 'tall';
     G.townY = Math.round(lerp(top + span * TOWN[plan], floor - (plan === 'wide' ? 15 : 13), s.titled || 0));
     G.rest = top + span * LAYERS[3].base;
-    const left = s.left || 0; V.townSign = [{ tall: 13, small: 11, short: 11, wide: 32 }[plan] + left, G.townY + (wide ? 5 : 4)];
+    const left = s.left || 0;
     // ---- sky: repainted when the sun has moved a pixel or the clouds have. When Rosman's ridge stands high the sun goes higher
     let head = 0; for (let h = -36; h <= 36; h += 6) { const v = s.rel('R', Math.round(hNow) + h); if (v > head) head = v }
     sunLift += (rise(head) * span * (wide ? 0.09 : 0.13) - sunLift) * (s.still || !lastMs ? 1 : 1 - Math.exp(-dt / 0.8));
