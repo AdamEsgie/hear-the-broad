@@ -1,26 +1,33 @@
 # Gets the latest readings, builds the site and publishes it on GitHub Pages: twice an hour, and after every push to main.
+# GitHub's own timer starts a run hours late or never. So every run starts the next one (the job `next`), and the timer only begins again if that broke off.
+# `next` waits in the environment `half-hour`: it needs a wait timer of 30 minutes, under Settings, Environments. To stop it all, disable this workflow.
 # When the readings in git are two days old it also commits data/, so that a copy of this repo is never far behind.
 name: site
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '23 1,7,19 * * *'
+    - cron: '23 13 * * *' # only this one fails if something needs a look: GitHub then sends a mail, one a day at most
   workflow_dispatch:
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-concurrency:
-  group: site
-  cancel-in-progress: false
+permissions: {}
 jobs:
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    continue-on-error: ${{ github.event.schedule == '23 1,7,19 * * *' }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: site
+      cancel-in-progress: false
+    env: # somebody pushed or started this run, not the timer or the run before
+      BY_HAND: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]') }}
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,9 +41,10 @@ jobs:
         run: node tools/update.mjs
         env:
           USGS_KEY: ${{ secrets.USGS_KEY }}
-      # without new readings a scheduled run leaves the site as it is
+          ALARM: ${{ env.BY_HAND == 'true' || github.event.schedule == '23 13 * * *' }}
+      # without new readings the site stays as it is, unless somebody asked for it
       - name: Build
-        if: steps.data.outputs.fresh == 'true' || github.event_name != 'schedule'
+        if: steps.data.outputs.fresh == 'true' || env.BY_HAND == 'true'
         id: build
         run: node build.mjs && rm dist/saved.html && echo done=true >> "$GITHUB_OUTPUT"
         env:
@@ -48,6 +56,12 @@ jobs:
       - uses: actions/deploy-pages@v5
         if: steps.build.outputs.done == 'true'
         id: pages
+        continue-on-error: true # now and then it does not see what was just uploaded (actions/deploy-pages#451)
+      - run: sleep 60
+        if: steps.pages.outcome == 'failure'
+      - uses: actions/deploy-pages@v5
+        if: steps.pages.outcome == 'failure'
+        id: again
       - name: Get NOAA's record
         if: steps.data.outputs.keep == 'true'
         continue-on-error: true
@@ -66,3 +80,33 @@ jobs:
       - name: Report
         if: steps.data.outcome == 'failure'
         run: echo 'Something needs a look, see Get the readings' && exit 1
+  next:
+    needs: site
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    continue-on-error: ${{ github.event.schedule == '23 1,7,19 * * *' }}
+    permissions:
+      actions: write
+    environment:
+      name: half-hour
+      deployment: false
+    steps:
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          go() {
+            began=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at) || return 1
+            newest=$(gh api "repos/$GH_REPO/actions/workflows/site.yml/runs?branch=main&per_page=30" --jq '[.workflow_runs[] | select(.status != "completed").id] | max // 0') || return 1
+            if [ $(($(date +%s) - $(date -d "$began" +%s))) -lt 1200 ]; then
+              echo '::error::Not started: the environment half-hour has no wait timer' && exit 1
+            elif [ "$newest" -gt "$GITHUB_RUN_ID" ]; then
+              echo "Run $newest is newer and starts the next one"
+            else
+              gh workflow run site.yml --ref main
+            fi
+          }
+          for k in 1 2 4 8 16 32 64 128; do go && exit 0; sleep $((k * 60)); done # if GitHub is out: four hours
+          exit 1

@@ -11,7 +11,7 @@
 // brings data/public/weather/ up to date from NOAA's hourly and daily files (some 50 MB, kept in raw). An hour without a report keeps what was known of it
 //
 // It says fresh=true when there are new readings, and keep=true when what git has is two days old: then run it with --weather and commit data/.
-// If USGS does not answer nothing is written. What needs somebody to look is printed as an error, and once a day it ends with one, so that GitHub writes.
+// If USGS does not answer nothing is written. What needs somebody to look is printed as an error, and it ends with one, unless ALARM=false: the workflow says so for all but one of a day's runs.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -25,7 +25,7 @@ import { FIRST, encode, pack, readRaw, typeCode } from './noaa/build.mjs';
 const HOUR = 36e5, DAY = 24 * HOUR, here = import.meta.dirname, src = path.join(here, '..', 'src');
 const read = (f) => fs.readFileSync(f, 'utf8'), json = (f) => JSON.parse(read(f)), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const write = (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.part', text); fs.renameSync(f + '.part', f) };
-const complain = (m) => { console.log('::error::' + m); if (process.env.GITHUB_EVENT_NAME !== 'schedule' || new Date().getUTCHours() === 14) process.exitCode = 1 };
+const complain = (m) => { console.log('::error::' + m); if (process.env.ALARM !== 'false') process.exitCode = 1 };
 const ask = globalThis.fetch; // (the page's scripts get another one below: their files lie on this disk)
 globalThis.window ||= globalThis;
 for (const f of ['normals.js', 'live.js', 'archive.js', 'weather.js']) vm.runInThisContext(read(path.join(src, f)), f);
